@@ -108,12 +108,20 @@ def test_true_effects_do_not_change_the_cells():
 
 
 def test_default_ground_truth_is_stable():
-    """The defaults reproduce the documentation's example data set (sim2_ctxdep_2k)."""
+    """The defaults reproduce the documentation's example data set (sim2_ctxdep_2k).
+
+    Fingerprinted on the discrete structure and on values rounded to 6 decimals, so that
+    last-bit differences between BLAS builds do not matter.
+    """
     sim = Simulator()
     h = hashlib.sha256()
-    for x in (sim.W, sim.V, sim.edge_contexts, sim.edge_factor, sim.gate, sim.dh):
+    for x in (sim.W != 0, sim.V != 0, sim.edge_contexts, sim.gate > 0.5, sim.perts,
+              np.round(sim.W, 6), np.round(sim.V, 6), np.round(sim.edge_factor, 6)):
         h.update(np.ascontiguousarray(x).tobytes())
     assert h.hexdigest()[:16] == EXPECTED_DEFAULT_HASH
+    # the program shifts go through BLAS: compared with a tolerance
+    assert np.isclose(np.abs(sim.dh).sum(), EXPECTED_DH_ABS_SUM, rtol=1e-9)
 
 
-EXPECTED_DEFAULT_HASH = "8ac74a0617e71fbc"   # sha256 prefix of the arrays above
+EXPECTED_DEFAULT_HASH = "0f1a4a45a7e17eb9"
+EXPECTED_DH_ABS_SUM = 1910.9268710378442
