@@ -1,7 +1,7 @@
 # CAPSIM
 
 **CAPSIM** (Context-Aware Perturbation Simulator) simulates single-cell perturbation screens
-(Perturb-seq) in several contexts, such as cell types or conditions, with a known ground truth.
+(Perturb-seq) in several contexts, such as cell types or conditions, with a known ground truth network.
 
 Its one assumption: **a perturbation moves a few gene programs, and a program moves its genes.**
 The programs themselves, which genes they contain and with which loadings, are the same in every
