@@ -1,0 +1,7 @@
+{
+  "off": -1.5,
+  "p_on": 0.6,
+  "n_always_on": 3,
+  "min_contexts_on": 0,
+  "p_member_context_specific": 0.0
+}

@@ -1,0 +1,8 @@
+{
+  "n_genes": 5000,
+  "n_programs": 30,
+  "n_member_perts": 600,
+  "n_regulator_perts": 300,
+  "n_null_perts": 100,
+  "partner_pairs": 12
+}

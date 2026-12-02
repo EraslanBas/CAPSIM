@@ -1,0 +1,6 @@
+{
+  "p_member_context_specific": 0.8,
+  "p_regulator_context_specific": 0.8,
+  "edge_context_flip": 0.2,
+  "edge_context_sdlog": 0.8
+}

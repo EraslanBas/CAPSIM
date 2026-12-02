@@ -1,0 +1,11 @@
+/* CAPSIM documentation - small theme overrides. */
+
+/* Wide tables scroll instead of widening the page. */
+.bd-content table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+/* Figures never wider than the text column. */
+.bd-content img { max-width: 100%; height: auto; }
