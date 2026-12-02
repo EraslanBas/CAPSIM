@@ -61,8 +61,9 @@ programs on and off.*
 
 ![Program scores](img/example_programs.png)
 
-*The same cells coloured by their score on each true program (expression projected on the program's
-loadings); title: on/off over ctx1–ctx5.*
+*The same cells coloured by their score on each true program, computed as scanpy scores a gene set
+(`sc.tl.score_genes`, default settings) on the program's positively loaded genes: their mean
+expression minus that of reference genes with similar expression. Title: on/off over ctx1–ctx5.*
 
 ## Program overlap
 
