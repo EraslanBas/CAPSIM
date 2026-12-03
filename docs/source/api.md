@@ -39,6 +39,8 @@ the simulator's random stream.
 | `perts`, `pert_kind` | index of each perturbed gene, and its kind |
 | `W`, `V`, `V_context`, `edge_contexts`, `edge_factor` | the network (as in `truth.npz`) |
 | `activity_mean`, `gate`, `dh`, `efficiency`, `n_cells` | contexts, shifts, knockdown, cells per pair |
+| `activity_sd`, `baseline`, `baseline_context`, `baseline_offset` | activity noise per context; baselines (as in `truth.npz`) |
+| `program_w_scale`, `program_v_scale` | each program's scale on its loadings and on its incoming edges |
 | `partner`, `partner_shared_` | each program's partner, and the shared share $f$ of its pair (0 if unpaired) |
 
 ## `capsim.io`

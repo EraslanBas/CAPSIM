@@ -30,6 +30,7 @@ GROUPS = [
         ("w_max", "cap on the loading size"),
         ("shared_sign_agreement", "a gene keeps its main sign in each of its programs with this probability"),
         ("shared_magnitude_sdlog", "a loading copied into a partner program: the original size times LogNormal(0, this)"),
+        ("program_w_scale_sdlog", "per-program scale of the loadings: each program's loadings times its own LogNormal(0, this), after the cap (0: all programs on one scale). Scales every effect through the program and its variation in controls"),
     ]),
     ("Correlated program pairs", "Pairs of programs made similar on purpose, to different degrees.", [
         ("partner_pairs", "number of disjoint pairs of correlated programs (0: none; at most n_programs / 2)"),
@@ -48,6 +49,7 @@ GROUPS = [
         ("v_regulator_median", "median size of a regulator edge (log-normal)"),
         ("v_sdlog", "s.d. of the log edge size"),
         ("v_max", "cap on the edge size"),
+        ("program_v_scale_sdlog", "per-program scale of the edges: the edges into each program times its own LogNormal(0, this), after the cap (0: none). Scales how strongly perturbations move the program; controls unchanged"),
         ("n_null_perts", "perturbed genes with no edge (nulls): only their own transcript changes"),
     ]),
     ("Contexts: program activity", "How active each program is in each context.", [
@@ -57,9 +59,14 @@ GROUPS = [
         ("n_always_on", "programs on in every context"),
         ("min_contexts_on", "every program is on in at least this many contexts (0: no minimum)"),
         ("context_jitter", "s.d. of the jitter added to each context's mean activities"),
-        ("activity_sd", "s.d. of the cell-to-cell activity noise"),
+        ("activity_sd", "s.d. of the cell-to-cell activity noise: one value, or a list with one per context (how heterogeneous each context's cells are)"),
         ("activity_corr", "correlation of that noise between programs (from two shared factors)"),
         ("activity_noise", "its shape: `gaussian` or `laplace`"),
+    ]),
+    ("Contexts: baseline expression", "Whether genes have a different baseline in each context. Off by default; the offsets cancel from every true effect.", [
+        ("context_baseline_share", "share of genes whose baseline differs between contexts (0: the same baseline everywhere)"),
+        ("context_baseline_sd", "s.d. of those offsets; a gene's offsets are centred over the contexts"),
+        ("context_baseline_genes", "which genes can get an offset: `all` or `no_program`"),
     ]),
     ("Contexts: edges", "How each perturbation's edges change between contexts.", [
         ("p_member_context_specific", "share of member edges present in some contexts only (each context with probability 1/2, at least one, not all)"),

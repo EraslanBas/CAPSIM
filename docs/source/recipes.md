@@ -24,6 +24,7 @@ capsim describe --config examples/gating_only.json --json > props.json
 | **How many perturbations have an effect** | `p_member_edge`, `n_null_perts`, `n_regulator_perts` | fewer member edges and more nulls: more perturbations with no effect |
 | **How many programs a perturbation moves** | `regulator_programs`, `memberships_p` | more programs per regulator; a member moves each program it is in |
 | **How strong the effects are** | `v_member_median`, `v_regulator_median`, `efficiency_beta`, `p_escape` | larger edges and better knockdown: larger program shifts |
+| **How much effect sizes differ between programs** | `program_w_scale_sdlog`, `program_v_scale_sdlog` | higher: each program gets its own scale on its loadings (all its effects, and its variation in controls) or on its incoming edges (only the perturbation effects) |
 | **How noisy the data are** | `cells_median` / `cells_source`, `n_control_cells`, `nb_size_median`, `size_factor_sdlog` | fewer cells or a lower NB size (more overdispersion): noisier logFC |
 
 The sampling settings in the last row do not change the network or the true effects, so

@@ -47,7 +47,11 @@ $G$ genes, $P$ programs, $C$ contexts, $N$ perturbations.
 | `activity_corr` | $P \times P$ | correlation of the cell-to-cell activity noise |
 | `dh` | $C \times N \times P$ | the program shift $\Delta h$ of each perturbation per unit knockdown |
 | `efficiency` | $N$ | each perturbation's mean knockdown efficiency |
-| `baseline`, `nb_size` | $G$ | baseline log expression and negative-binomial size per gene |
+| `baseline`, `nb_size` | $G$ | baseline log expression $b_g$ and negative-binomial size per gene |
+| `baseline_context` | $C \times G$ | baseline per context, $b_{cg}$ (equal to $b_g$ when `context_baseline_share` is 0) |
+| `baseline_offset` | $C \times G$ | the offsets $b_{cg} - b_g$ before the cap at `baseline_max` (centred over the contexts) |
+| `activity_sd` | $C$ | s.d. of the cell-to-cell activity noise in each context |
+| `program_w_scale`, `program_v_scale` | $P$ | each program's scale on its loadings and on its incoming edges (1 when off; `W` and `V` already include them) |
 | `n_cells` | $C \times N$ | cells of each (perturbation, context) pair |
 | `feedback_scale` | scalar | $\kappa$, the feedback's scale |
 | `partner` | $P$ | each program's partner (correlated pair), or its most-overlapping program |

@@ -29,6 +29,7 @@ Which genes each program contains, and with which loadings. The same in every co
 | `w_max` | `1.5` | cap on the loading size |
 | `shared_sign_agreement` | `0.95` | a gene keeps its main sign in each of its programs with this probability |
 | `shared_magnitude_sdlog` | `0.3` | a loading copied into a partner program: the original size times LogNormal(0, this) |
+| `program_w_scale_sdlog` | `0` | per-program scale of the loadings: each program's loadings times its own LogNormal(0, this), after the cap (0: all programs on one scale). Scales every effect through the program and its variation in controls |
 
 ## Correlated program pairs
 
@@ -57,6 +58,7 @@ Which genes are knocked down, and which programs each knockdown moves.
 | `v_regulator_median` | `0.7` | median size of a regulator edge (log-normal) |
 | `v_sdlog` | `0.5` | s.d. of the log edge size |
 | `v_max` | `2` | cap on the edge size |
+| `program_v_scale_sdlog` | `0` | per-program scale of the edges: the edges into each program times its own LogNormal(0, this), after the cap (0: none). Scales how strongly perturbations move the program; controls unchanged |
 | `n_null_perts` | `20` | perturbed genes with no edge (nulls): only their own transcript changes |
 
 ## Contexts: program activity
@@ -71,9 +73,19 @@ How active each program is in each context.
 | `n_always_on` | `1` | programs on in every context |
 | `min_contexts_on` | `2` | every program is on in at least this many contexts (0: no minimum) |
 | `context_jitter` | `0.2` | s.d. of the jitter added to each context's mean activities |
-| `activity_sd` | `0.5` | s.d. of the cell-to-cell activity noise |
+| `activity_sd` | `0.5` | s.d. of the cell-to-cell activity noise: one value, or a list with one per context (how heterogeneous each context's cells are) |
 | `activity_corr` | `0.3` | correlation of that noise between programs (from two shared factors) |
 | `activity_noise` | `gaussian` | its shape: `gaussian` or `laplace` |
+
+## Contexts: baseline expression
+
+Whether genes have a different baseline in each context. Off by default; the offsets cancel from every true effect.
+
+| setting | default | meaning |
+|---|---|---|
+| `context_baseline_share` | `0` | share of genes whose baseline differs between contexts (0: the same baseline everywhere) |
+| `context_baseline_sd` | `0.5` | s.d. of those offsets; a gene's offsets are centred over the contexts |
+| `context_baseline_genes` | `all` | which genes can get an offset: `all` or `no_program` |
 
 ## Contexts: edges
 

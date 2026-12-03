@@ -7,9 +7,10 @@ The network has two kinds of edges and nothing else:
 
 A cell's expected expression is
 
-    log mu_ig = b_g + log s_i + sum_k W_gk * (softplus(a_ik) - softplus(0))
+    log mu_ig = b_cg + log s_i + sum_k W_gk * (softplus(a_ik) - softplus(0))
 
-with a_ik the cell's activity of program k: the context mean m_ck plus cell-to-cell noise.
+with a_ik the cell's activity of program k: the context mean m_ck plus cell-to-cell noise (s.d.
+per context), and b_cg the gene's baseline in context c (b_g, plus an optional offset per context).
 Knocking gene g down in context c shifts every activity by e_i * dh_c(g), e_i the cell's
 knockdown efficiency, and scales the target's own expression by (1 - e_i). Counts are
 negative-binomial draws from mu.
@@ -80,6 +81,10 @@ class SimConfig:
     shared_sign_agreement: float = 0.95
     #: A loading copied into a partner program: the original size times LogNormal(0, this).
     shared_magnitude_sdlog: float = 0.3
+    #: Per-program scale of the loadings: program k's column of W times LogNormal(0, this), after
+    #: the cap (0 = every program on the same scale). It sets how strongly the program moves its
+    #: genes, so it scales every effect through the program, and the program's variation in controls.
+    program_w_scale_sdlog: float = 0.0
 
     # ---- correlated program pairs
     #: This many disjoint pairs of programs are partners. A gene of a paired program that gets a
@@ -111,6 +116,9 @@ class SimConfig:
     #: sdlog of the edge sizes, and their cap.
     v_sdlog: float = 0.5
     v_max: float = 2.0
+    #: Per-program scale of the edges into a program: program k's row of V times LogNormal(0, this),
+    #: after the cap (0 = none). It sets how strongly perturbations move the program; controls unchanged.
+    program_v_scale_sdlog: float = 0.0
     #: Perturbed genes with no edge (nulls).
     n_null_perts: int = 20
 
@@ -124,9 +132,9 @@ class SimConfig:
     #: Every program is on in at least this many contexts (0 = no minimum).
     min_contexts_on: int = 2
     context_jitter: float = 0.2
-    #: Cell-to-cell activity noise: sd, correlation between programs (from two shared factors)
-    #: and shape ("gaussian" or "laplace").
-    activity_sd: float = 0.5
+    #: Cell-to-cell activity noise: sd (one value, or a list with one per context), correlation
+    #: between programs (from two shared factors) and shape ("gaussian" or "laplace").
+    activity_sd: float | list = 0.5
     activity_corr: float = 0.3
     activity_noise: str = "gaussian"
 
@@ -162,6 +170,13 @@ class SimConfig:
     baseline_mean: float = -1.0
     baseline_sd: float = 1.5
     baseline_max: float = 3.0
+    #: Share of genes whose baseline differs between contexts (0 = the same baseline everywhere),
+    #: the s.d. of those offsets, and which genes can get one ("all" or "no_program"). A gene's
+    #: offsets are centred over the contexts, so b_g stays its average baseline. They cancel from
+    #: every true effect: they change expression levels, not the logFC or z.
+    context_baseline_share: float = 0.0
+    context_baseline_sd: float = 0.5
+    context_baseline_genes: str = "all"
     size_factor_sdlog: float = 0.3
     nb_size_median: float = 4.0
     nb_size_sdlog: float = 0.7
@@ -172,6 +187,21 @@ class SimConfig:
         for name in ("program_size", "partner_affinity", "partner_shared", "efficiency_beta", "cells_range"):
             setattr(self, name, tuple(getattr(self, name)))
         self.context_names = list(self.context_names)
+        if isinstance(self.activity_sd, (list, tuple, np.ndarray)):
+            self.activity_sd = [float(x) for x in self.activity_sd]
+            if len(self.activity_sd) != self.n_contexts:
+                raise ValueError(f"activity_sd: one value, or one per context ({self.n_contexts}), "
+                                 f"got {len(self.activity_sd)}")
+        if min(np.atleast_1d(self.activity_sd)) < 0:
+            raise ValueError("activity_sd must be >= 0")
+        if not 0 <= self.context_baseline_share <= 1:
+            raise ValueError(f"context_baseline_share must be in [0, 1], got {self.context_baseline_share}")
+        if self.program_w_scale_sdlog < 0 or self.program_v_scale_sdlog < 0:
+            raise ValueError("program_w_scale_sdlog and program_v_scale_sdlog must be >= 0")
+        if self.context_baseline_sd < 0:
+            raise ValueError("context_baseline_sd must be >= 0")
+        if self.context_baseline_genes not in ("all", "no_program"):
+            raise ValueError(f"context_baseline_genes must be 'all' or 'no_program', got {self.context_baseline_genes!r}")
         if not 0 < self.memberships_p <= 1:
             raise ValueError(f"memberships_p must be in (0, 1], got {self.memberships_p}")
         if self.activity_noise not in ("gaussian", "laplace"):
@@ -221,6 +251,11 @@ class Simulator:
         self.members, self.partner, self.overlap = [], np.full(P, -1), np.zeros(P)
         self.W = np.zeros((G, P))
         self._memberships(rng)
+        # per-program scales, from a separate random stream so that switching them on changes no other draw
+        srng = np.random.default_rng([c.seed, 3, 7727])
+        self.program_w_scale = srng.lognormal(0.0, c.program_w_scale_sdlog, P) if c.program_w_scale_sdlog > 0 else np.ones(P)
+        self.program_v_scale = srng.lognormal(0.0, c.program_v_scale_sdlog, P) if c.program_v_scale_sdlog > 0 else np.ones(P)
+        self.W *= self.program_w_scale[None]
         in_program = (self.W != 0).any(1)
 
         # ---- contexts: on/off mean activities; gate = slope of softplus
@@ -239,6 +274,7 @@ class Simulator:
         d = np.sqrt(np.diag(R))
         self.activity_corr = (1 - c.activity_corr) * np.eye(P) + c.activity_corr * (R / np.outer(d, d))
         self.activity_chol = np.linalg.cholesky(self.activity_corr)
+        self.activity_sd = np.broadcast_to(np.asarray(c.activity_sd, float), (C,)).copy()
 
         # ---- perturbations and gene -> program edges
         members_all = np.flatnonzero(in_program)
@@ -285,6 +321,7 @@ class Simulator:
                         if keep.all():
                             keep[rng.integers(C)] = False
                         self.edge_contexts[:, k, g] = keep
+        V *= self.program_v_scale[:, None]
         self.V = V
         # per-context factor of every edge (1 everywhere when both settings are 0)
         self.edge_factor = np.ones((C, P, G))
@@ -318,6 +355,7 @@ class Simulator:
 
         # ---- expression parameters
         self.baseline = np.minimum(rng.normal(c.baseline_mean, c.baseline_sd, G), c.baseline_max)
+        self._context_baselines(in_program)
         self.nb_size = c.nb_size_median * rng.lognormal(0, c.nb_size_sdlog, G)
         lo, hi = c.cells_range
         if c.cells_source:
@@ -328,6 +366,21 @@ class Simulator:
         self._sp0 = softplus(0.0)
 
     # ------------------------------------------------------------------
+
+    def _context_baselines(self, in_program) -> None:
+        """Per-context baselines b_cg = min(b_g + d_cg, baseline_max), d centred over the contexts.
+
+        Drawn from a separate random stream, so that switching them on changes nothing else.
+        """
+        c, C, G = self.cfg, len(self.contexts), self.cfg.n_genes
+        self.baseline_offset = np.zeros((C, G))
+        if c.context_baseline_share > 0 and c.context_baseline_sd > 0 and C > 1:
+            rng = np.random.default_rng([c.seed, 2, 104729])
+            ok = np.ones(G, bool) if c.context_baseline_genes == "all" else ~in_program
+            chosen = np.flatnonzero(ok & (rng.random(G) < c.context_baseline_share))
+            d = rng.normal(0.0, c.context_baseline_sd, (C, len(chosen)))
+            self.baseline_offset[:, chosen] = d - d.mean(0, keepdims=True)
+        self.baseline_context = np.minimum(self.baseline[None] + self.baseline_offset, c.baseline_max)
 
     def _memberships(self, rng) -> None:
         """Programs from genes with a geometric number of memberships (see ``memberships_p``)."""
@@ -412,7 +465,7 @@ class Simulator:
             eps = rng.normal(size=(n, c.n_programs))
         else:
             eps = rng.laplace(scale=1 / np.sqrt(2), size=(n, c.n_programs))   # unit variance
-        return self.activity_mean[ci] + c.activity_sd * eps @ self.activity_chol.T
+        return self.activity_mean[ci] + self.activity_sd[ci] * eps @ self.activity_chol.T
 
     def _efficiencies(self, j: int, n: int) -> np.ndarray:
         c, rng = self.cfg, self.rng
@@ -421,8 +474,8 @@ class Simulator:
         e[rng.random(n) < c.p_escape] = 0.0
         return e
 
-    def _log_mu(self, a: np.ndarray, s: np.ndarray) -> np.ndarray:
-        return self.baseline + np.log(s)[:, None] + (softplus(a) - self._sp0) @ self.W.T
+    def _log_mu(self, ci: int, a: np.ndarray, s: np.ndarray) -> np.ndarray:
+        return self.baseline_context[ci] + np.log(s)[:, None] + (softplus(a) - self._sp0) @ self.W.T
 
     def _counts(self, log_mu: np.ndarray) -> np.ndarray:
         # guard only: with the caps above no mean comes near it
@@ -448,12 +501,12 @@ class Simulator:
             n = min(10_000, c.n_control_cells - start)
             a = self._activities(ci, n)
             s = rng.lognormal(0, c.size_factor_sdlog, n)
-            blocks.append(sp.csr_matrix(self._counts(self._log_mu(a, s))))
+            blocks.append(sp.csr_matrix(self._counts(self._log_mu(ci, a, s))))
             labels += [CONTROL] * n
 
         ones = np.ones(n_reference)
         a_ref = self._activities(ci, n_reference)
-        ctrl_ref = np.log(np.exp(self._log_mu(a_ref, ones)).mean(0))
+        ctrl_ref = np.log(np.exp(self._log_mu(ci, a_ref, ones)).mean(0))
         lfc = np.zeros((len(self.perts), c.n_genes), np.float32)
         z = np.zeros((len(self.perts), c.n_programs), np.float32)
         for j, g in enumerate(self.perts):
@@ -461,14 +514,14 @@ class Simulator:
             a = self._activities(ci, n)
             e = self._efficiencies(j, n)
             s = rng.lognormal(0, c.size_factor_sdlog, n)
-            lm = self._log_mu(a + e[:, None] * self.dh[ci, j], s)
+            lm = self._log_mu(ci, a + e[:, None] * self.dh[ci, j], s)
             lm[:, g] += np.log1p(-np.minimum(e, 1 - 1e-6))      # the target's own knockdown
             blocks.append(sp.csr_matrix(self._counts(lm)))
             labels += [self.genes[g]] * n
 
             e_ref = self._efficiencies(j, n_reference)
             ap = a_ref + e_ref[:, None] * self.dh[ci, j]
-            lm_ref = self._log_mu(ap, ones)
+            lm_ref = self._log_mu(ci, ap, ones)
             lm_ref[:, g] += np.log1p(-np.minimum(e_ref, 1 - 1e-6))
             lfc[j] = np.log(np.exp(lm_ref).mean(0)) - ctrl_ref
             z[j] = (softplus(ap) - softplus(a_ref)).mean(0)
@@ -486,13 +539,13 @@ class Simulator:
         try:
             ones = np.ones(n_reference)
             a_ref = self._activities(ci, n_reference)
-            ctrl_ref = np.log(np.exp(self._log_mu(a_ref, ones)).mean(0))
+            ctrl_ref = np.log(np.exp(self._log_mu(ci, a_ref, ones)).mean(0))
             lfc = np.zeros((len(self.perts), self.cfg.n_genes), np.float32)
             z = np.zeros((len(self.perts), self.cfg.n_programs), np.float32)
             for j, g in enumerate(self.perts):
                 e_ref = self._efficiencies(j, n_reference)
                 ap = a_ref + e_ref[:, None] * self.dh[ci, j]
-                lm_ref = self._log_mu(ap, ones)
+                lm_ref = self._log_mu(ci, ap, ones)
                 lm_ref[:, g] += np.log1p(-np.minimum(e_ref, 1 - 1e-6))
                 lfc[j] = np.log(np.exp(lm_ref).mean(0)) - ctrl_ref
                 z[j] = (softplus(ap) - softplus(a_ref)).mean(0)
@@ -509,6 +562,9 @@ class Simulator:
             n_memberships=(self.W != 0).sum(1),
             activity_mean=self.activity_mean, gate=self.gate, activity_corr=self.activity_corr,
             dh=self.dh, efficiency=self.efficiency, baseline=self.baseline, nb_size=self.nb_size,
+            baseline_context=self.baseline_context, baseline_offset=self.baseline_offset,
+            activity_sd=self.activity_sd,
+            program_w_scale=self.program_w_scale, program_v_scale=self.program_v_scale,
             n_cells=self.n_cells, feedback_scale=self.feedback_scale,
             partner=self.partner, overlap=self.overlap,
         )

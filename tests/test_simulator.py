@@ -107,6 +107,57 @@ def test_true_effects_do_not_change_the_cells():
     assert (ca != cb).nnz == 0
 
 
+def test_activity_sd_per_context():
+    with pytest.raises(ValueError):
+        SimConfig(n_contexts=3, activity_sd=[0.5, 0.5])
+    with pytest.raises(ValueError):
+        SimConfig(activity_sd=-0.1)
+    # one value repeated per context is the same simulation as the one value
+    a, b = _small(), _small(activity_sd=[0.5, 0.5, 0.5])
+    assert (a.context(0)[0] != b.context(0)[0]).nnz == 0
+    # each context gets its own spread of control activities
+    sim = _small(activity_sd=[0.1, 0.5, 2.0])
+    sd = [sim._activities(ci, 4000).std(0).mean() for ci in range(3)]
+    assert np.allclose(sd, [0.1, 0.5, 2.0], rtol=0.1)
+
+
+def test_context_baselines_change_expression_not_effects():
+    base, sim = _small(), _small(context_baseline_share=0.5, context_baseline_sd=1.0)
+    assert np.array_equal(base.baseline_context, np.broadcast_to(base.baseline, base.baseline_context.shape))
+    # nothing else of the ground truth changes
+    for k in ("W", "V_context", "dh", "baseline", "n_cells", "efficiency"):
+        assert np.array_equal(getattr(base, k), getattr(sim, k))
+    moved = (sim.baseline_offset != 0).any(0)
+    assert 0.4 < moved.mean() < 0.6
+    assert np.allclose(sim.baseline_offset.sum(0), 0)          # centred: b_g stays the average
+    # the offsets cancel from every true effect, but change the cells
+    lb, zb = base.true_effects(1, 200)
+    ls, zs = sim.true_effects(1, 200)
+    assert np.allclose(lb, ls, atol=1e-5) and np.array_equal(zb, zs)
+    assert (base.context(0)[0] != sim.context(0)[0]).nnz > 0
+    # only genes in no program
+    np_ = _small(context_baseline_share=1.0, context_baseline_genes="no_program")
+    in_prog = (np_.W != 0).any(1)
+    assert not (np_.baseline_offset[:, in_prog] != 0).any() and (np_.baseline_offset[:, ~in_prog] != 0).all()
+
+
+def test_per_program_scales():
+    base = _small()
+    assert np.array_equal(base.program_w_scale, np.ones(6)) and np.array_equal(base.program_v_scale, np.ones(6))
+    sim = _small(program_w_scale_sdlog=0.5, program_v_scale_sdlog=0.5)
+    s, t = sim.program_w_scale, sim.program_v_scale
+    assert np.ptp(s) > 0 and np.ptp(t) > 0
+    # each program's loadings and edges are the unscaled ones times its own factor
+    assert np.allclose(sim.W, base.W * s[None]) and np.allclose(sim.V, base.V * t[:, None])
+    assert np.array_equal(sim.W != 0, base.W != 0) and np.array_equal(sim.edge_contexts, base.edge_contexts)
+    # the angles between programs and every other draw stay the same
+    U0, U1 = base.W / np.linalg.norm(base.W, axis=0), sim.W / np.linalg.norm(sim.W, axis=0)
+    assert np.allclose(np.abs(U0.T @ U0), np.abs(U1.T @ U1))
+    assert np.array_equal(base.edge_factor, sim.edge_factor) and np.array_equal(base.n_cells, sim.n_cells)
+    with pytest.raises(ValueError):
+        SimConfig(program_v_scale_sdlog=-1)
+
+
 def test_default_ground_truth_is_stable():
     """The defaults reproduce the documentation's example data set (sim2_ctxdep_2k).
 

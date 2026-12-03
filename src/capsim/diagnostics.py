@@ -64,6 +64,8 @@ def network(sim: Simulator) -> dict:
         "most_similar_pairs": [{"programs": [int(a), int(b)], "abs_cos": round(float(cos[a, b]), 3),
                                 "jaccard": round(float(jac[a, b]), 3)} for a, b in top],
         "loadings_positive": float((W[mem] > 0).mean()),
+        "program_w_scale": {"min": float(sim.program_w_scale.min()), "max": float(sim.program_w_scale.max())},
+        "program_v_scale": {"min": float(sim.program_v_scale.min()), "max": float(sim.program_v_scale.max())},
     }
 
 
@@ -99,6 +101,10 @@ def contexts(sim: Simulator) -> dict:
         "edge_factor_abs": {"median": float(np.median(np.abs(F))), "p5": float(np.percentile(np.abs(F), 5)),
                             "p95": float(np.percentile(np.abs(F), 95))} if nz.any() else None,
         "edge_context_reversed": float((F < 0).mean()) if nz.any() else 0.0,
+        "activity_sd_per_context": [float(x) for x in sim.activity_sd],
+        "genes_with_context_baseline": int((sim.baseline_offset != 0).any(0).sum()),
+        "context_baseline_offset_sd": float(sim.baseline_offset[:, (sim.baseline_offset != 0).any(0)].std())
+                                      if (sim.baseline_offset != 0).any() else 0.0,
     }
 
 

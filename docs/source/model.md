@@ -28,6 +28,10 @@ uniform in `program_size`), each with a loading $W_{gk}$: how much gene $g$'s lo
   with probability `shared_sign_agreement`. Each loading's size is log-normal (median `w_median`,
   capped at `w_max`) and divided by $\sqrt{k}$, so that a gene in many programs does not get an
   extreme total effect. Every other entry of $W$ is exactly 0.
+- Optionally, every program gets its own scale: its loadings are multiplied by
+  $s_k \sim \text{LogNormal}(0, \texttt{program\_w\_scale\_sdlog})$, so some programs move their genes
+  more strongly than others. Off by default ($s_k = 1$). Scaling a program's loadings does not change
+  the angles between programs.
 
 **Correlated programs.** `partner_pairs` disjoint pairs of programs are made similar, to different
 degrees. For each pair, a share $f$ of the smaller program's genes (from `partner_shared`, evenly
@@ -49,6 +53,10 @@ shifts the activity of program $k$; most genes have no edge. Three kinds of pert
   $1 + \text{Poisson}(\texttt{regulator\_programs} - 1)$ programs, each lowering its program with
   probability `p_regulator_down`.
 - **nulls** (`n_null_perts`): no edge at all; knocking them down changes only their own transcript.
+
+Optionally, the edges into each program are multiplied by its own
+$t_k \sim \text{LogNormal}(0, \texttt{program\_v\_scale\_sdlog})$, so some programs are moved more
+strongly by perturbations than others; control cells do not change. Off by default ($t_k = 1$).
 
 :::{admonition} Why regulators
 :class: info
@@ -92,18 +100,25 @@ follows from them:
 
 $$
 \begin{aligned}
-a_i &= m_c + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal N(0,\, \sigma_a^2 R),\\
-\log\mu_{ig} &= b_g + \log s_i + \sum_k W_{gk}\,\big(\operatorname{softplus}(a_{ik}) - \operatorname{softplus}(0)\big),\\
+a_i &= m_c + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal N(0,\, \sigma_{a,c}^2 R),\\
+\log\mu_{ig} &= b_{cg} + \log s_i + \sum_k W_{gk}\,\big(\operatorname{softplus}(a_{ik}) - \operatorname{softplus}(0)\big),\\
 \text{count}_{ig} &\sim \operatorname{NegBinomial}(\text{mean } \mu_{ig},\ \text{size } r_g),
 \qquad X_{ig} = \log\!\big(1 + 10^4\,\text{count}_{ig} / \textstyle\sum_{g'}\text{count}_{ig'}\big).
 \end{aligned}
 $$
 
-$\sigma_a$ is `activity_sd` and $R$ a correlation matrix from two shared factors (strength
-`activity_corr`); $b_g$ is the gene's baseline log expression (`baseline_mean`, `baseline_sd`), $s_i$
+$\sigma_{a,c}$ is `activity_sd`, one value for every context or one per context (how heterogeneous
+the cells of each context are), and $R$ a correlation matrix from two shared factors (strength
+`activity_corr`). $b_{cg}$ is the gene's baseline log expression in context $c$: $b_g$
+(`baseline_mean`, `baseline_sd`), plus, for a share `context_baseline_share` of the genes (all
+genes, or only those in no program: `context_baseline_genes`), an offset per context drawn from
+$\mathcal N(0, \texttt{context\_baseline\_sd}^2)$ and centred over the contexts, so that $b_g$ stays
+the gene's average baseline. By default there are no offsets and $b_{cg} = b_g$. The offsets
+change expression levels, and so how well each gene is measured in each context, but cancel from
+every fold change and from $z$. $s_i$ is
 the cell's size factor (`size_factor_sdlog`) and $r_g$ the gene's negative-binomial size
 (`nb_size_median`). $\operatorname{softplus}(a) = \log(1 + e^a)$ makes a program's contribution
-increasing and smooth; subtracting $\operatorname{softplus}(0) = \ln 2$ only centres it, so that $b_g$
+increasing and smooth; subtracting $\operatorname{softplus}(0) = \ln 2$ only centres it, so that $b_{cg}$
 is the expression when all programs sit at activity 0.
 
 ## A perturbed cell

@@ -37,6 +37,7 @@ program change, on the softplus scale), and a **gene moves** when its true $|\te
 | `max_jaccard` | the largest Jaccard similarity $|A\cap B|/|A\cup B|$ of two programs' gene sets |
 | `most_similar_pairs` | the 8 most similar pairs, with $|\cos|$ and Jaccard |
 | `loadings_positive` | share of the non-zero loadings that are positive |
+| `program_w_scale`, `program_v_scale` | min and max of the programs' scales on their loadings and edges (1 when off) |
 
 $|\cos|$ is uncentred and in absolute value (a program and its negative are the same program). On
 true loadings it equals $|\cos|$ over the union of the two programs' genes, because a gene outside a
@@ -63,6 +64,9 @@ program has a loading of exactly 0.
 | `edges_in_some_contexts_only` | share of edges that are absent in some context (rewiring) |
 | `edge_factor_abs` | median, 5th and 95th percentile of an edge's factor per context, in absolute value |
 | `edge_context_reversed` | share of (edge, context) with the edge's sign reversed |
+| `activity_sd_per_context` | s.d. of the cell-to-cell activity noise in each context |
+| `genes_with_context_baseline` | genes whose baseline differs between contexts |
+| `context_baseline_offset_sd` | s.d. of those genes' offsets |
 
 ## `effects`: what the perturbations do
 
