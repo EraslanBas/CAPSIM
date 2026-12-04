@@ -45,6 +45,7 @@ capsim simulate out/my_screen              # cells, ground truth and config, one
 | [Diagnostics](diagnostics.md) | what `capsim describe` measures |
 | [Output files](output.md) | the files `capsim simulate` writes, and the ground truth they hold |
 | [Example data set](example.md) | the defaults, simulated: figures of the network, the cells and the logFC |
+| [Control-cell heterogeneity](heterogeneity.md) | five contexts with more or less heterogeneous controls, as UMAPs |
 | [Python API](api.md) | `SimConfig`, `Simulator`, `capsim.io`, `capsim.diagnostics` |
 
 ```{toctree}
@@ -59,5 +60,6 @@ settings
 diagnostics
 output
 example
+heterogeneity
 api
 ```
